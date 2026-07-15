@@ -71,12 +71,13 @@ class _ShellState extends State<Shell> {
       builder: (_) => Step2(specialty: specialty, onNext: openStep3),
     ),
   );
-  void openStep3(String doctor) => Navigator.push(
+  void openStep3(String doctor, String time) => Navigator.push(
     context,
     MaterialPageRoute(
       builder: (_) => Step3(
         doctor: doctor,
-        onDone: (date, time) => openSuccess(doctor, date, time),
+        time: time,
+        onDone: (date, selectedTime) => openSuccess(doctor, date, selectedTime),
       ),
     ),
   );
@@ -102,12 +103,7 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      Home(
-        onBook: booking,
-        onMedicines: () => nav(1),
-        onHouse: () => houseDialog(context),
-      ),
-      const Medicines(),
+      Home(onBook: booking),
       Appointments(date: savedDate, doctor: savedDoctor, time: savedTime),
       const Profile(),
     ];
@@ -121,10 +117,6 @@ class _ShellState extends State<Shell> {
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'Inicio',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.medication_outlined),
-            label: 'Medicinas',
           ),
           NavigationDestination(
             icon: Icon(Icons.calendar_month_outlined),
@@ -207,13 +199,8 @@ class Top extends StatelessWidget {
 }
 
 class Home extends StatelessWidget {
-  final VoidCallback onBook, onHouse, onMedicines;
-  const Home({
-    super.key,
-    required this.onBook,
-    required this.onMedicines,
-    required this.onHouse,
-  });
+  final VoidCallback onBook;
+  const Home({super.key, required this.onBook});
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -235,32 +222,90 @@ class Home extends StatelessWidget {
             padding: const EdgeInsets.all(18),
             children: [
               const Text(
-                'Como podemos\nayudarte hoy?',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                'Tu salud, en un solo lugar',
+                style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               const Text(
-                'Selecciona una de las opciones\nprincipales para comenzar.',
+                'Consulta tus servicios, citas y tratamientos.',
                 style: TextStyle(fontSize: 17),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [navy, Color(0xff147d85)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Resumen de salud',
+                      style: TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Todo bajo control',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 14),
+                    Row(
+                      children: [
+                        _Metric(
+                          icon: Icons.calendar_today,
+                          value: '1',
+                          label: 'cita pendiente',
+                        ),
+                        SizedBox(width: 22),
+                        _Metric(
+                          icon: Icons.local_hospital_outlined,
+                          value: '24/7',
+                          label: 'atencion medica',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              const Text(
+                'Acciones rápidas',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
               Action(
                 icon: Icons.calendar_month,
                 title: 'Agendar una Cita\nMedica',
                 color: const Color(0xffd8e7ff),
                 tap: onBook,
               ),
-              Action(
-                icon: Icons.medication,
-                title: 'Ver mis Recetas',
-                color: const Color(0xff9ce9ce),
-                tap: onMedicines,
-              ),
-              Action(
-                icon: Icons.home_outlined,
-                title: 'Solicitar Medico a\nCasa',
-                color: const Color(0xffffd9d5),
-                tap: onHouse,
+              Card(
+                elevation: 0,
+                color: const Color(0xffeef6f5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const ListTile(
+                  leading: Icon(
+                    Icons.event_available,
+                    color: Color(0xff147d85),
+                  ),
+                  title: Text(
+                    'Proxima cita',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    'Medicina General  •  Martes, 3 de Octubre\n10:30 AM  •  Centro Medico Vanguardia',
+                  ),
+                  trailing: Icon(Icons.chevron_right),
+                ),
               ),
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
@@ -276,6 +321,37 @@ class Home extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Metric extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final String label;
+  const _Metric({required this.icon, required this.value, required this.label});
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, color: Colors.white, size: 19),
+      const SizedBox(width: 7),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+        ],
+      ),
+    ],
+  );
 }
 
 class Action extends StatelessWidget {
@@ -411,7 +487,7 @@ class Choice extends StatelessWidget {
 
 class Step2 extends StatefulWidget {
   final String specialty;
-  final ValueChanged<String> onNext;
+  final void Function(String doctor, String time) onNext;
   const Step2({super.key, required this.specialty, required this.onNext});
   @override
   State<Step2> createState() => _Step2State();
@@ -419,22 +495,34 @@ class Step2 extends StatefulWidget {
 
 class _Step2State extends State<Step2> {
   String? selected;
+  String? selectedTime;
   @override
   Widget build(BuildContext context) {
     final docs = widget.specialty == 'Cardiologia'
-        ? ['Dra. Elena Martinez']
-        : ['Dr. Roberto Sanchez', 'Dra. Ana Rosa Silva', 'Dr. Alberto Ruiz'];
+        ? {'Dra. Elena Martinez': '09:00 AM'}
+        : {
+            'Dr. Roberto Sanchez': '10:30 AM',
+            'Dra. Ana Rosa Silva': '02:30 PM',
+            'Dr. Alberto Ruiz': '04:00 PM',
+          };
     final cards = docs
+        .entries
         .map(
-          (d) => Card(
+          (entry) => Card(
             elevation: 0,
             margin: const EdgeInsets.only(bottom: 12),
             shape: RoundedRectangleBorder(
-              side: BorderSide(color: selected == d ? navy : line, width: 1.7),
+              side: BorderSide(
+                color: selected == entry.key ? navy : line,
+                width: 1.7,
+              ),
               borderRadius: BorderRadius.circular(10),
             ),
             child: ListTile(
-              onTap: () => setState(() => selected = d),
+              onTap: () => setState(() {
+                selected = entry.key;
+                selectedTime = entry.value;
+              }),
               contentPadding: const EdgeInsets.all(12),
               leading: const CircleAvatar(
                 radius: 30,
@@ -442,14 +530,14 @@ class _Step2State extends State<Step2> {
                 child: Icon(Icons.person, color: navy),
               ),
               title: Text(
-                d,
+                entry.key,
                 style: const TextStyle(
                   color: navy,
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              subtitle: const Text('Medicina General\nHoy, 16:30'),
+              subtitle: Text('${widget.specialty}\nHoy, ${entry.value}'),
             ),
           ),
         )
@@ -460,7 +548,7 @@ class _Step2State extends State<Step2> {
       back: () => Navigator.pop(context),
       next: selected == null
           ? () => snack(context, 'Selecciona un medico para continuar')
-          : () => widget.onNext(selected!),
+          : () => widget.onNext(selected!, selectedTime!),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -483,62 +571,59 @@ class _Step2State extends State<Step2> {
 
 class Step3 extends StatefulWidget {
   final String doctor;
+  final String time;
   final void Function(DateTime date, String time) onDone;
-  const Step3({super.key, required this.doctor, required this.onDone});
+  const Step3({
+    super.key,
+    required this.doctor,
+    required this.time,
+    required this.onDone,
+  });
   @override
   State<Step3> createState() => _Step3State();
 }
 
 class _Step3State extends State<Step3> {
-  int month = 10;
-  int year = 2023;
-  int day = 3;
-  String? time;
+  final DateTime today = DateTime.now();
   Widget slot(String x) => Expanded(
     child: Padding(
       padding: const EdgeInsets.only(right: 10, top: 10),
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
-          backgroundColor: time == x ? navy : null,
-          foregroundColor: time == x ? Colors.white : Colors.black,
+          backgroundColor: widget.time == x ? navy : null,
+          foregroundColor: widget.time == x ? Colors.white : Colors.black,
         ),
-        onPressed: () => setState(() => time = x),
+        onPressed: null,
         child: Text(x),
       ),
     ),
   );
   @override
   Widget build(BuildContext context) {
-    final totalDays = DateTime(year, month + 1, 0).day;
-    final days = List<Widget>.generate(totalDays, (i) {
-      final value = i + 1;
-      final active = value == day;
-      return InkWell(
-        onTap: () => setState(() => day = value),
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          width: 30,
-          height: 38,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: active ? navy : Colors.white,
-            border: Border.all(color: active ? navy : line),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            '$value',
-            style: TextStyle(color: active ? Colors.white : Colors.black),
+    final days = <Widget>[
+      Container(
+        width: 76,
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: navy,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          '${today.day}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
           ),
         ),
-      );
-    });
+      ),
+    ];
     return Flow(
       title: 'Paso 3 de 3',
       progress: 1,
       back: () => Navigator.pop(context),
-      next: time == null
-          ? () => snack(context, 'Selecciona un horario')
-          : () => widget.onDone(DateTime(year, month, day), time!),
+      next: () => widget.onDone(today, widget.time),
       nextText: 'Finalizar Agendamiento',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -562,18 +647,18 @@ class _Step3State extends State<Step3> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton(
-                      onPressed: previousMonth,
+                      onPressed: null,
                       icon: const Icon(Icons.chevron_left),
                     ),
                     Text(
-                      '${monthName(month)} $year',
+                      'Hoy, ${monthName(today.month)} ${today.year}',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     IconButton(
-                      onPressed: nextMonth,
+                      onPressed: null,
                       icon: const Icon(Icons.chevron_right),
                     ),
                   ],
@@ -584,50 +669,32 @@ class _Step3State extends State<Step3> {
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Turnos de Manana',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          Row(children: [slot('09:00 AM'), slot('10:30 AM')]),
-          const SizedBox(height: 12),
-          const Text(
-            'Turnos de Tarde',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          Row(children: [slot('02:30 PM'), slot('04:00 PM')]),
-          if (time != null)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(top: 18),
-              padding: const EdgeInsets.all(14),
-              color: navy,
-              child: Text(
-                'Cita confirmada para: ${formatDate(DateTime(year, month, day))}, $time\nMedico: ${widget.doctor}',
-                style: const TextStyle(color: Colors.white),
+          Card(
+            elevation: 0,
+            color: const Color(0xffe8f1ff),
+            child: ListTile(
+              leading: const Icon(Icons.schedule, color: navy),
+              title: const Text(
+                'Horario asignado',
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
+              subtitle: Text('${widget.time}\nMédico: ${widget.doctor}'),
             ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            color: navy,
+            child: Text(
+              'Cita confirmada para: Hoy, ${formatDate(today)}, ${widget.time}\nMedico: ${widget.doctor}',
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
         ],
       ),
     );
   }
-
-  void previousMonth() => setState(() {
-    month--;
-    if (month == 0) {
-      month = 12;
-      year--;
-    }
-    day = 1;
-  });
-
-  void nextMonth() => setState(() {
-    month++;
-    if (month == 13) {
-      month = 1;
-      year++;
-    }
-    day = 1;
-  });
 
   String monthName(int value) => monthNames[value];
 }

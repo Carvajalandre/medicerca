@@ -4,9 +4,8 @@ import 'package:medicerca/main.dart';
 void main() {
   testWidgets('Muestra el inicio de MediCerca', (tester) async {
     await tester.pumpWidget(const MediCerca());
-    expect(find.text('Como podemos\nayudarte hoy?'), findsOneWidget);
+    expect(find.text('Tu salud, en un solo lugar'), findsOneWidget);
     expect(find.text('Agendar una Cita\nMedica'), findsOneWidget);
-    expect(find.text('Ver mis Recetas'), findsOneWidget);
   });
 
   testWidgets('Permite abrir el primer paso de agendamiento', (tester) async {
