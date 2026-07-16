@@ -2,17 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:medicerca/main.dart';
 
 void main() {
-  testWidgets('Muestra el inicio de MediCerca', (tester) async {
+  testWidgets('Muestra el registro inicial', (tester) async {
     await tester.pumpWidget(const MediCerca());
-    expect(find.text('Tu salud, en un solo lugar'), findsOneWidget);
-    expect(find.text('Agendar una Cita\nMedica'), findsOneWidget);
+    expect(find.text('Bienvenido a CitaMedica'), findsOneWidget);
+    expect(find.text('Cedula'), findsOneWidget);
+    expect(find.text('Nombres completos'), findsOneWidget);
+    expect(find.text('Continuar a gestionar mi cita'), findsOneWidget);
   });
 
-  testWidgets('Permite abrir el primer paso de agendamiento', (tester) async {
+  testWidgets('Valida los datos antes de solicitar ubicacion', (tester) async {
     await tester.pumpWidget(const MediCerca());
-    await tester.tap(find.text('Agendar una Cita\nMedica'));
-    await tester.pumpAndSettle();
-    expect(find.text('Elija la especialidad'), findsOneWidget);
-    expect(find.text('Medicina General'), findsOneWidget);
+    await tester.tap(find.text('Continuar a gestionar mi cita'));
+    await tester.pump();
+    expect(find.text('Ingresa tu cedula'), findsOneWidget);
+    expect(find.text('Ingresa tus nombres completos'), findsOneWidget);
   });
 }

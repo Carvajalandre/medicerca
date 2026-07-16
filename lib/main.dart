@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 
 const navy = Color(0xff062d4d);
 const line = Color(0xffc6c9ce);
@@ -36,12 +37,211 @@ class MediCerca extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: navy),
       fontFamily: 'Arial',
     ),
-    home: const Shell(),
+    home: const EntryPage(),
+  );
+}
+
+class EntryPage extends StatefulWidget {
+  const EntryPage({super.key});
+  @override
+  State<EntryPage> createState() => _EntryPageState();
+}
+
+class _EntryPageState extends State<EntryPage> {
+  final formKey = GlobalKey<FormState>();
+  final idController = TextEditingController();
+  final nameController = TextEditingController();
+  bool loading = false;
+
+  @override
+  void dispose() {
+    idController.dispose();
+    nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> enterApp() async {
+    if (!formKey.currentState!.validate()) return;
+    setState(() => loading = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw Exception('Activa la ubicacion de tu telefono para continuar.');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied)
+        permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception(
+          'Necesitamos permiso de ubicacion para detectar tu centro medico cercano.',
+        );
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => Shell(
+            autoStartBooking: true,
+            userName: nameController.text.trim(),
+            latitude: position.latitude,
+            longitude: position.longitude,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Image.asset(
+                    'assets/logo.png',
+                    width: 150,
+                    height: 150,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Bienvenido a CitaMedica',
+                  style: TextStyle(
+                    color: navy,
+                    fontSize: 27,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Ingresa tus datos para comenzar a gestionar tu cita.',
+                  style: TextStyle(fontSize: 16, color: Colors.black54),
+                ),
+                const SizedBox(height: 28),
+                const Text(
+                  'Cedula',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 7),
+                TextFormField(
+                  controller: idController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.badge_outlined),
+                    hintText: 'Ej. 12345678',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Ingresa tu cedula'
+                      : null,
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Nombres completos',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 7),
+                TextFormField(
+                  controller: nameController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.person_outline),
+                    hintText: 'Ej. Maria Gonzalez',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => value == null || value.trim().length < 3
+                      ? 'Ingresa tus nombres completos'
+                      : null,
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xffe8f1ff),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.location_on_outlined, color: navy),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Usaremos tu ubicacion para mostrarte el centro medico mas cercano.',
+                          style: TextStyle(height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: loading ? null : enterApp,
+                    icon: loading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.arrow_forward),
+                    label: Text(
+                      loading
+                          ? 'Detectando ubicacion...'
+                          : 'Continuar a gestionar mi cita',
+                    ),
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(navy),
+                      padding: WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(vertical: 16),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }
 
 class Shell extends StatefulWidget {
-  const Shell({super.key});
+  final bool autoStartBooking;
+  final String? userName;
+  final double? latitude;
+  final double? longitude;
+  const Shell({
+    super.key,
+    this.autoStartBooking = false,
+    this.userName,
+    this.latitude,
+    this.longitude,
+  });
   @override
   State<Shell> createState() => _ShellState();
 }
@@ -51,6 +251,13 @@ class _ShellState extends State<Shell> {
   DateTime? savedDate;
   String? savedDoctor;
   String? savedTime;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoStartBooking)
+      WidgetsBinding.instance.addPostFrameCallback((_) => booking());
+  }
+
   void haptic() => HapticFeedback.selectionClick();
   void nav(int value) {
     haptic();
