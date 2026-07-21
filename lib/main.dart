@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const navy = Color(0xff062d4d);
 const line = Color(0xffc6c9ce);
@@ -54,6 +55,24 @@ class _EntryPageState extends State<EntryPage> {
   bool loading = false;
 
   @override
+  void initState() {
+    super.initState();
+    _loadSavedUser();
+  }
+
+  Future<void> _loadSavedUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedName = prefs.getString('userName');
+    final savedId = prefs.getString('userId');
+    if (!mounted) return;
+    setState(() {
+      if (savedName != null && savedName.isNotEmpty)
+        nameController.text = savedName;
+      if (savedId != null && savedId.isNotEmpty) idController.text = savedId;
+    });
+  }
+
+  @override
   void dispose() {
     idController.dispose();
     nameController.dispose();
@@ -81,13 +100,19 @@ class _EntryPageState extends State<EntryPage> {
           accuracy: LocationAccuracy.high,
         ),
       );
+      final name = nameController.text.trim();
+      final id = idController.text.trim();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('userName', name);
+      await prefs.setString('userId', id);
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => Shell(
             autoStartBooking: true,
-            userName: nameController.text.trim(),
+            userName: name,
+            userId: id,
             latitude: position.latitude,
             longitude: position.longitude,
           ),
@@ -128,50 +153,60 @@ class _EntryPageState extends State<EntryPage> {
                   'Bienvenido a CitaMedica',
                   style: TextStyle(
                     color: navy,
-                    fontSize: 27,
+                    fontSize: 34,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 8),
                 const Text(
                   'Ingresa tus datos para comenzar a gestionar tu cita.',
-                  style: TextStyle(fontSize: 16, color: Colors.black54),
+                  style: TextStyle(fontSize: 20, color: Colors.black54),
                 ),
                 const SizedBox(height: 28),
                 const Text(
                   'Cedula',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
                 ),
                 const SizedBox(height: 7),
                 TextFormField(
                   controller: idController,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.badge_outlined),
+                    prefixIcon: Icon(Icons.badge_outlined, size: 28),
                     hintText: 'Ej. 12345678',
                     border: OutlineInputBorder(),
+                    hintStyle: TextStyle(fontSize: 18),
                   ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Ingresa tu cedula'
-                      : null,
+                  validator: (value) {
+                    final v = value?.trim() ?? '';
+                    if (v.isEmpty) return 'La cedula es obligatoria';
+                    if (!RegExp(r'^\d+$').hasMatch(v))
+                      return 'Solo numeros en la cedula';
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 18),
                 const Text(
                   'Nombres completos',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
                 ),
                 const SizedBox(height: 7),
                 TextFormField(
                   controller: nameController,
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.person_outline),
+                    prefixIcon: Icon(Icons.person_outline, size: 28),
                     hintText: 'Ej. Maria Gonzalez',
                     border: OutlineInputBorder(),
+                    hintStyle: TextStyle(fontSize: 18),
                   ),
-                  validator: (value) => value == null || value.trim().length < 3
-                      ? 'Ingresa tus nombres completos'
-                      : null,
+                  validator: (value) {
+                    final v = value?.trim() ?? '';
+                    if (v.isEmpty) return 'Los nombres son obligatorios';
+                    if (v.length < 3)
+                      return 'Ingresa tus nombres completos';
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 18),
                 Container(
@@ -182,12 +217,12 @@ class _EntryPageState extends State<EntryPage> {
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.location_on_outlined, color: navy),
+                      Icon(Icons.location_on_outlined, color: navy, size: 28),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Usaremos tu ubicacion para mostrarte el centro medico mas cercano.',
-                          style: TextStyle(height: 1.4),
+                          style: TextStyle(height: 1.4, fontSize: 18),
                         ),
                       ),
                     ],
@@ -200,23 +235,24 @@ class _EntryPageState extends State<EntryPage> {
                     onPressed: loading ? null : enterApp,
                     icon: loading
                         ? const SizedBox(
-                            width: 18,
-                            height: 18,
+                            width: 22,
+                            height: 22,
                             child: CircularProgressIndicator(
-                              strokeWidth: 2,
+                              strokeWidth: 2.5,
                               color: Colors.white,
                             ),
                           )
-                        : const Icon(Icons.arrow_forward),
+                        : const Icon(Icons.arrow_forward, size: 26),
                     label: Text(
                       loading
                           ? 'Detectando ubicacion...'
                           : 'Continuar a gestionar mi cita',
+                      style: const TextStyle(fontSize: 20),
                     ),
                     style: ButtonStyle(
                       backgroundColor: WidgetStatePropertyAll(navy),
                       padding: WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(vertical: 16),
+                        EdgeInsets.symmetric(vertical: 20),
                       ),
                     ),
                   ),
@@ -233,12 +269,14 @@ class _EntryPageState extends State<EntryPage> {
 class Shell extends StatefulWidget {
   final bool autoStartBooking;
   final String? userName;
+  final String? userId;
   final double? latitude;
   final double? longitude;
   const Shell({
     super.key,
     this.autoStartBooking = false,
     this.userName,
+    this.userId,
     this.latitude,
     this.longitude,
   });
@@ -313,32 +351,35 @@ class _ShellState extends State<Shell> {
         onBook: booking,
         onMedicines: () => nav(1),
         onHouse: () => houseDialog(context),
+        userName: widget.userName,
       ),
       const Medicines(),
       Appointments(date: savedDate, doctor: savedDoctor, time: savedTime),
-      const Profile(),
+      Profile(userName: widget.userName, userId: widget.userId),
     ];
     return Scaffold(
       body: SafeArea(child: pages[tab]),
       bottomNavigationBar: NavigationBar(
+        height: 70,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: tab,
         onDestinationSelected: nav,
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
+            icon: Icon(Icons.home_outlined, size: 30),
+            selectedIcon: Icon(Icons.home, size: 30),
             label: 'Inicio',
           ),
           NavigationDestination(
-            icon: Icon(Icons.medication_outlined),
+            icon: Icon(Icons.medication_outlined, size: 30),
             label: 'Medicinas',
           ),
           NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
+            icon: Icon(Icons.calendar_month_outlined, size: 30),
             label: 'Citas',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
+            icon: Icon(Icons.person_outline, size: 30),
             label: 'Perfil',
           ),
         ],
@@ -349,15 +390,15 @@ class _ShellState extends State<Shell> {
   void houseDialog(BuildContext context) => showDialog(
     context: context,
     builder: (_) => AlertDialog(
-      title: const Text('Medico a domicilio'),
+      title: const Text('Medico a domicilio', style: TextStyle(fontSize: 24)),
       content: const Text(
         'Confirmas que deseas un medico en tu direccion registrada?',
-        style: TextStyle(fontSize: 18),
+        style: TextStyle(fontSize: 22),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('No'),
+          child: const Text('No', style: TextStyle(fontSize: 20)),
         ),
         FilledButton(
           onPressed: () {
@@ -365,12 +406,12 @@ class _ShellState extends State<Shell> {
             showDialog(
               context: context,
               builder: (_) => const AlertDialog(
-                title: Text('Solicitud enviada'),
-                content: Text('Un medico va en camino.'),
+                title: Text('Solicitud enviada', style: TextStyle(fontSize: 24)),
+                content: Text('Un medico va en camino.', style: TextStyle(fontSize: 22)),
               ),
             );
           },
-          child: const Text('Si, confirmar'),
+          child: const Text('Si, confirmar', style: TextStyle(fontSize: 20)),
         ),
       ],
     ),
@@ -380,33 +421,37 @@ class _ShellState extends State<Shell> {
 class Top extends StatelessWidget {
   final bool home;
   final VoidCallback? help;
-  const Top({super.key, this.home = false, this.help});
+  final String? userName;
+  const Top({super.key, this.home = false, this.help, this.userName});
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
+    padding: const EdgeInsets.all(14),
     decoration: const BoxDecoration(
       border: Border(bottom: BorderSide(color: line)),
     ),
     child: Row(
       children: [
         const CircleAvatar(
+          radius: 24,
           backgroundImage: AssetImage('assets/logo.png'),
           backgroundColor: Color(0xffdce8ed),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            home ? 'Buenas tardes,\nMaria' : 'MediCerca',
+            home
+                ? 'Buenas tardes,\n${userName ?? ''}'.trim()
+                : 'MediCerca',
             style: const TextStyle(
               color: navy,
-              fontSize: 21,
+              fontSize: 26,
               fontWeight: FontWeight.bold,
             ),
           ),
         ),
         IconButton(
           onPressed: help,
-          icon: const Icon(Icons.help_outline, color: navy, size: 27),
+          icon: const Icon(Icons.help_outline, color: navy, size: 34),
         ),
       ],
     ),
@@ -415,11 +460,13 @@ class Top extends StatelessWidget {
 
 class Home extends StatelessWidget {
   final VoidCallback onBook, onHouse, onMedicines;
+  final String? userName;
   const Home({
     super.key,
     required this.onBook,
     required this.onMedicines,
     required this.onHouse,
+    this.userName,
   });
   @override
   Widget build(BuildContext context) {
@@ -427,12 +474,14 @@ class Home extends StatelessWidget {
       children: [
         Top(
           home: true,
+          userName: userName,
           help: () => showDialog(
             context: context,
             builder: (_) => const AlertDialog(
-              title: Text('Necesitas ayuda?'),
+              title: Text('Necesitas ayuda?', style: TextStyle(fontSize: 24)),
               content: Text(
                 'Llama a Soporte o mira el video Como usar la app.',
+                style: TextStyle(fontSize: 22),
               ),
             ),
           ),
@@ -443,12 +492,12 @@ class Home extends StatelessWidget {
             children: [
               const Text(
                 'Como podemos\nayudarte hoy?',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               const Text(
                 'Selecciona una de las opciones\nprincipales para comenzar.',
-                style: TextStyle(fontSize: 17),
+                style: TextStyle(fontSize: 22),
               ),
               const SizedBox(height: 24),
               Action(
@@ -468,14 +517,6 @@ class Home extends StatelessWidget {
                 title: 'Solicitar Medico a\nCasa',
                 color: const Color(0xffffd9d5),
                 tap: onHouse,
-              ),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  height: 160,
-                  width: double.infinity,
-                  child: Image.asset('assets/attention.png', fit: BoxFit.cover),
-                ),
               ),
             ],
           ),
@@ -507,21 +548,21 @@ class Action extends StatelessWidget {
     ),
     child: ListTile(
       onTap: tap,
-      minVerticalPadding: 12,
+      minVerticalPadding: 16,
       leading: CircleAvatar(
-        radius: 27,
+        radius: 32,
         backgroundColor: color,
-        child: Icon(icon, color: navy),
+        child: Icon(icon, color: navy, size: 30),
       ),
       title: Text(
         title,
         style: const TextStyle(
           color: navy,
-          fontSize: 17,
+          fontSize: 22,
           fontWeight: FontWeight.bold,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(Icons.chevron_right, size: 32),
     ),
   );
 }
@@ -552,11 +593,11 @@ class _Step1State extends State<Step1> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Center(child: Text('PROGRESO DE LA CITA')),
+          const Center(child: Text('PROGRESO DE LA CITA', style: TextStyle(fontSize: 18))),
         const Center(
           child: Text(
             'Elija la especialidad',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
           ),
         ),
         const SizedBox(height: 15),
@@ -576,6 +617,7 @@ class _Step1State extends State<Step1> {
           ),
           child: const Text(
             'Seleccione la especialidad que mejor describa su necesidad. Si no esta seguro, elija Medicina General para una evaluacion inicial.',
+            style: TextStyle(fontSize: 18),
           ),
         ),
       ],
@@ -606,12 +648,12 @@ class Choice extends StatelessWidget {
     ),
     child: ListTile(
       onTap: tap,
-      leading: const Icon(Icons.medical_services_outlined, color: navy),
+      leading: const Icon(Icons.medical_services_outlined, color: navy, size: 30),
       title: Text(
         text,
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
       ),
-      trailing: selected ? const Icon(Icons.check_circle, color: navy) : null,
+      trailing: selected ? const Icon(Icons.check_circle, color: navy, size: 30) : null,
     ),
   );
 }
@@ -642,21 +684,21 @@ class _Step2State extends State<Step2> {
             ),
             child: ListTile(
               onTap: () => setState(() => selected = d),
-              contentPadding: const EdgeInsets.all(12),
+              contentPadding: const EdgeInsets.all(14),
               leading: const CircleAvatar(
-                radius: 30,
+                radius: 34,
                 backgroundColor: Color(0xffdce8ed),
-                child: Icon(Icons.person, color: navy),
+                child: Icon(Icons.person, color: navy, size: 32),
               ),
               title: Text(
                 d,
                 style: const TextStyle(
                   color: navy,
-                  fontSize: 17,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              subtitle: const Text('Medicina General\nHoy, 16:30'),
+              subtitle: const Text('Medicina General\nHoy, 16:30', style: TextStyle(fontSize: 18)),
             ),
           ),
         )
@@ -673,12 +715,12 @@ class _Step2State extends State<Step2> {
         children: [
           const Text(
             'Paso 2 de 3',
-            style: TextStyle(color: navy, fontWeight: FontWeight.bold),
+            style: TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 18),
           ),
           const SizedBox(height: 22),
           const Text(
             'Elija su Medico',
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
           ...cards,
@@ -697,10 +739,37 @@ class Step3 extends StatefulWidget {
 }
 
 class _Step3State extends State<Step3> {
-  int month = 10;
-  int year = 2023;
-  int day = 3;
+  int month = DateTime.now().month;
+  int year = DateTime.now().year;
+  int day = DateTime.now().day;
   String? time;
+  bool useManualDate = false;
+  final manualDateController = TextEditingController();
+  String? manualDateError;
+
+  @override
+  void dispose() {
+    manualDateController.dispose();
+    super.dispose();
+  }
+
+  DateTime? parseManualDate(String input) {
+    final regex = RegExp(r'^(\d{2})-(\d{2})-(\d{4})$');
+    final match = regex.firstMatch(input.trim());
+    if (match == null) return null;
+    final d = int.parse(match.group(1)!);
+    final m = int.parse(match.group(2)!);
+    final y = int.parse(match.group(3)!);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+    try {
+      final date = DateTime(y, m, d);
+      if (date.day != d) return null;
+      return date;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Widget slot(String x) => Expanded(
     child: Padding(
       padding: const EdgeInsets.only(right: 10, top: 10),
@@ -708,9 +777,10 @@ class _Step3State extends State<Step3> {
         style: OutlinedButton.styleFrom(
           backgroundColor: time == x ? navy : null,
           foregroundColor: time == x ? Colors.white : Colors.black,
+          minimumSize: const Size.fromHeight(52),
         ),
         onPressed: () => setState(() => time = x),
-        child: Text(x),
+        child: Text(x, style: const TextStyle(fontSize: 20)),
       ),
     ),
   );
@@ -724,8 +794,8 @@ class _Step3State extends State<Step3> {
         onTap: () => setState(() => day = value),
         borderRadius: BorderRadius.circular(6),
         child: Container(
-          width: 30,
-          height: 38,
+          width: 42,
+          height: 52,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: active ? navy : Colors.white,
@@ -734,83 +804,169 @@ class _Step3State extends State<Step3> {
           ),
           child: Text(
             '$value',
-            style: TextStyle(color: active ? Colors.white : Colors.black),
+            style: TextStyle(color: active ? Colors.white : Colors.black, fontSize: 20),
           ),
         ),
       );
     });
+
+    final selectedDate = useManualDate
+        ? parseManualDate(manualDateController.text)
+        : DateTime(year, month, day);
+
     return Flow(
       title: 'Paso 3 de 3',
       progress: 1,
       back: () => Navigator.pop(context),
       next: time == null
           ? () => snack(context, 'Selecciona un horario')
-          : () => widget.onDone(DateTime(year, month, day), time!),
+          : () {
+              final date = useManualDate
+                  ? parseManualDate(manualDateController.text)
+                  : DateTime(year, month, day);
+              if (date == null) {
+                setState(() => manualDateError = 'Fecha invalida. Use dd-mm-aaaa');
+                return;
+              }
+              widget.onDone(date, time!);
+            },
       nextText: 'Finalizar Agendamiento',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'Elija Fecha y Hora',
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
           ),
-          const Text('Seleccione el dia y el horario que mejor le convenga.'),
-          const SizedBox(height: 15),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: line, width: 1.5),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      onPressed: previousMonth,
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Text(
-                      '${monthName(month)} $year',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: nextMonth,
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
+          const Text('Seleccione el dia y el horario que mejor le convenga.', style: TextStyle(fontSize: 20)),
+          const SizedBox(height: 18),
+
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => useManualDate = false),
+                  icon: Icon(Icons.calendar_month, size: 24, color: !useManualDate ? Colors.white : navy),
+                  label: Text('Calendario', style: TextStyle(fontSize: 18, color: !useManualDate ? Colors.white : navy)),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: !useManualDate ? navy : null,
+                    foregroundColor: !useManualDate ? Colors.white : navy,
+                    minimumSize: const Size.fromHeight(50),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                Wrap(spacing: 6, runSpacing: 6, children: days),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => useManualDate = true),
+                  icon: Icon(Icons.edit_calendar, size: 24, color: useManualDate ? Colors.white : navy),
+                  label: Text('Manual', style: TextStyle(fontSize: 18, color: useManualDate ? Colors.white : navy)),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: useManualDate ? navy : null,
+                    foregroundColor: useManualDate ? Colors.white : navy,
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 16),
+
+          if (useManualDate) ...[
+            TextField(
+              controller: manualDateController,
+              keyboardType: TextInputType.datetime,
+              style: const TextStyle(fontSize: 22),
+              maxLength: 10,
+              decoration: InputDecoration(
+                hintText: 'dd-mm-aaaa',
+                hintStyle: const TextStyle(fontSize: 20),
+                errorText: manualDateError,
+                prefixIcon: const Icon(Icons.calendar_today, size: 26),
+                border: const OutlineInputBorder(),
+                counterText: '',
+              ),
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (value) {
+                setState(() => manualDateError = null);
+                final raw = value.replaceAll('-', '');
+                if (raw.length > 8) return;
+                String formatted = raw;
+                if (raw.length > 2) formatted = '${raw.substring(0, 2)}-${raw.substring(2)}';
+                if (raw.length > 4) formatted = '${raw.substring(0, 2)}-${raw.substring(2, 4)}-${raw.substring(4)}';
+                if (formatted != value) {
+                  manualDateController.value = TextEditingValue(
+                    text: formatted,
+                    selection: TextSelection.collapsed(offset: formatted.length),
+                  );
+                }
+              },
+            ),
+            if (selectedDate != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  'Fecha seleccionada: ${formatDate(selectedDate)}',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: navy),
+                ),
+              ),
+          ] else ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: line, width: 1.5),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        onPressed: previousMonth,
+                        icon: const Icon(Icons.chevron_left, size: 30),
+                      ),
+                      Text(
+                        '${monthName(month)} $year',
+                        style: const TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: nextMonth,
+                        icon: const Icon(Icons.chevron_right, size: 30),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 6, runSpacing: 6, children: days),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           const Text(
             'Turnos de Manana',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
           ),
           Row(children: [slot('09:00 AM'), slot('10:30 AM')]),
           const SizedBox(height: 12),
           const Text(
             'Turnos de Tarde',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
           ),
           Row(children: [slot('02:30 PM'), slot('04:00 PM')]),
-          if (time != null)
+          if (time != null && selectedDate != null)
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(top: 18),
               padding: const EdgeInsets.all(14),
               color: navy,
               child: Text(
-                'Cita confirmada para: ${formatDate(DateTime(year, month, day))}, $time\nMedico: ${widget.doctor}',
-                style: const TextStyle(color: Colors.white),
+                'Cita confirmada para: ${formatDate(selectedDate)}, $time\nMedico: ${widget.doctor}',
+                style: const TextStyle(color: Colors.white, fontSize: 20),
               ),
             ),
         ],
@@ -873,18 +1029,18 @@ class Flow extends StatelessWidget {
               children: [
                 OutlinedButton(
                   onPressed: back,
-                  child: const Text('Volver Atras'),
+                  child: const Text('Volver Atras', style: TextStyle(fontSize: 20)),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
+                    minimumSize: const Size.fromHeight(56),
                   ),
                 ),
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: next,
-                  child: Text(nextText),
+                  child: Text(nextText, style: const TextStyle(fontSize: 20)),
                   style: FilledButton.styleFrom(
                     backgroundColor: navy,
-                    minimumSize: const Size.fromHeight(48),
+                    minimumSize: const Size.fromHeight(56),
                   ),
                 ),
               ],
@@ -897,7 +1053,10 @@ class Flow extends StatelessWidget {
 }
 
 void snack(BuildContext c, String s) =>
-    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(s)));
+    ScaffoldMessenger.of(c).showSnackBar(SnackBar(
+      content: Text(s, style: const TextStyle(fontSize: 20)),
+      behavior: SnackBarBehavior.floating,
+    ));
 
 class Success extends StatelessWidget {
   final String doctor, time;
@@ -922,20 +1081,21 @@ class Success extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 children: [
                   const CircleAvatar(
-                    radius: 35,
+                    radius: 42,
                     backgroundColor: Color(0xff9ce9ce),
-                    child: Icon(Icons.check, color: navy, size: 42),
+                    child: Icon(Icons.check, color: navy, size: 52),
                   ),
                   const SizedBox(height: 20),
                   const Text(
                     'Cita Agendada con\nExito!',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 14),
                   const Text(
                     'Hemos enviado los detalles a su correo electronico y recordatorio via mensaje.',
                     textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 20),
                   ),
                   const SizedBox(height: 22),
                   Card(
@@ -943,7 +1103,7 @@ class Success extends StatelessWidget {
                       padding: const EdgeInsets.all(16),
                       child: Text(
                         'Medico Especialista\n$doctor\n\nFecha Seleccionada\n${formatDate(date)}\n\nHora Programada\n$time',
-                        style: const TextStyle(fontSize: 17, height: 1.5),
+                        style: const TextStyle(fontSize: 22, height: 1.5),
                       ),
                     ),
                   ),
@@ -959,15 +1119,18 @@ class Success extends StatelessWidget {
                           width: double.infinity,
                           fit: BoxFit.cover,
                         ),
-                        const Chip(label: Text('Centro Medico San Lucas')),
+                        const Chip(label: Text('Centro Medico San Lucas', style: TextStyle(fontSize: 16))),
                       ],
                     ),
                   ),
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: onHome,
-                    style: FilledButton.styleFrom(backgroundColor: navy),
-                    child: const Text('Entendido, volver al Inicio'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: navy,
+                      minimumSize: const Size.fromHeight(56),
+                    ),
+                    child: const Text('Entendido, volver al Inicio', style: TextStyle(fontSize: 20)),
                   ),
                 ],
               ),
@@ -991,7 +1154,7 @@ class Medicines extends StatelessWidget {
           children: [
             const Text(
               'Mis Medicinas',
-              style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 18),
             medicine('Losartan 50 mg', '1 tableta - Cada 12 horas', '08:00 AM'),
@@ -1014,13 +1177,13 @@ class Medicines extends StatelessWidget {
     child: ExpansionTile(
       leading: const CircleAvatar(
         backgroundColor: Color(0xff9ce9ce),
-        child: Icon(Icons.medication, color: navy),
+        child: Icon(Icons.medication, color: navy, size: 28),
       ),
-      title: Text(a, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text(b),
+      title: Text(a, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+      subtitle: Text(b, style: const TextStyle(fontSize: 18)),
       trailing: Text(
         c,
-        style: const TextStyle(color: navy, fontWeight: FontWeight.bold),
+        style: const TextStyle(color: navy, fontWeight: FontWeight.bold, fontSize: 18),
       ),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: const [
@@ -1028,7 +1191,7 @@ class Medicines extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Text(
             'Doctor que la receto: Dra. Elena Martinez\nFecha de receta: 12 de septiembre de 2023\nDosis: tomar despues del desayuno\nDuracion: 30 dias',
-            style: TextStyle(height: 1.6),
+            style: TextStyle(height: 1.6, fontSize: 18),
           ),
         ),
       ],
@@ -1051,7 +1214,7 @@ class Appointments extends StatelessWidget {
           children: [
             const Text(
               'Mis Citas',
-              style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 18),
             Card(
@@ -1061,15 +1224,16 @@ class Appointments extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: ExpansionTile(
-                leading: const Icon(Icons.calendar_month, color: navy),
+                leading: const Icon(Icons.calendar_month, color: navy, size: 30),
                 title: Text(
                   'Proxima cita',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
                 ),
                 subtitle: Text(
                   date == null
                       ? 'Aun no tienes citas agendadas'
                       : 'Medicina General\n${formatDate(date!)} - ${time ?? ''}',
+                  style: const TextStyle(fontSize: 18),
                 ),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 children: [
@@ -1077,7 +1241,7 @@ class Appointments extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Doctor: ${doctor ?? 'Pendiente'}\nEspecialidad: Medicina General\nLugar: Centro Medico Vanguardia\nDireccion: Av. Principal 123, La Paz\nEstado: Confirmada',
-                      style: TextStyle(height: 1.6),
+                      style: TextStyle(height: 1.6, fontSize: 18),
                     ),
                   ),
                 ],
@@ -1091,7 +1255,9 @@ class Appointments extends StatelessWidget {
 }
 
 class Profile extends StatelessWidget {
-  const Profile({super.key});
+  final String? userName;
+  final String? userId;
+  const Profile({super.key, this.userName, this.userId});
   @override
   Widget build(BuildContext context) => Column(
     children: [
@@ -1101,34 +1267,40 @@ class Profile extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           children: [
             const CircleAvatar(
-              radius: 42,
+              radius: 50,
               backgroundColor: Color(0xffdce8ed),
-              child: Icon(Icons.person, size: 52, color: navy),
+              child: Icon(Icons.person, size: 62, color: navy),
             ),
             const SizedBox(height: 12),
-            const Center(
+            Center(
               child: Text(
-                'Maria Gonzalez',
-                style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+                userName ?? 'Usuario',
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
               ),
             ),
             const SizedBox(height: 22),
-            const Card(
+            Card(
               child: ListTile(
-                title: Text('Telefono'),
-                subtitle: Text('+591 700 00000'),
+                title: Text('Cedula', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                subtitle: Text(userId ?? 'No registrada', style: TextStyle(fontSize: 18)),
               ),
             ),
-            const Card(
+            Card(
               child: ListTile(
-                title: Text('Direccion registrada'),
-                subtitle: Text('Av. Principal 123, La Paz'),
+                title: Text('Telefono', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                subtitle: Text('+591 700 00000', style: TextStyle(fontSize: 18)),
               ),
             ),
-            const Card(
+            Card(
               child: ListTile(
-                title: Text('Contacto de emergencia'),
-                subtitle: Text('Carlos Gonzalez - +591 711 11111'),
+                title: Text('Direccion registrada', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                subtitle: Text('Av. Principal 123, La Paz', style: TextStyle(fontSize: 18)),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                title: Text('Contacto de emergencia', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                subtitle: Text('Carlos Gonzalez - +591 711 11111', style: TextStyle(fontSize: 18)),
               ),
             ),
           ],
